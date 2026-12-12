@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SS AI ऑफ़िस 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Hind:wght@400;600&display=swap">
+<style>
+/* Layout: one full-screen 3D office. Only tiny controls float on top: badge, 2 buttons, joystick, a card for whoever you stand next to. */
+:root{--bg:#05080c;--glass:rgba(8,14,20,.88);--line:rgba(46,230,140,.45);--line2:#22303d;--fg:#f1f6f4;--dim:#9fb1aa;--green:#22e07a;--yellow:#ffc22e;
+  --display:"Baloo 2","Hind",system-ui,sans-serif;--body:"Hind","Baloo 2",system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);overflow:hidden;font-size:15px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hud{position:fixed;z-index:20;display:flex;gap:8px;align-items:center}
+.tl{left:calc(12px + env(safe-area-inset-left,0px));top:calc(12px + env(safe-area-inset-top,0px))}
+.tr{right:calc(12px + env(safe-area-inset-right,0px));top:calc(12px + env(safe-area-inset-top,0px))}
+.badge{background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:5px 12px;font-family:var(--display);font-weight:800;font-size:16px}
+.badge b{color:var(--green)}
+.badge{letter-spacing:.02em;font-size:15px;padding:6px 14px;background:rgba(10,16,22,.85);border-color:rgba(255,255,255,.12)}
+.ibtn{width:44px;height:44px;border-radius:12px;background:var(--glass);border:1px solid var(--line);font-size:20px;display:grid;place-items:center}
+.hint{position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:20;background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:6px 14px;font-size:14px;width:max-content;max-width:calc(100vw - 32px);text-align:center;transition:opacity .6s}
+.hint.gone{opacity:0;pointer-events:none}
+.joy{position:fixed;left:calc(18px + env(safe-area-inset-left,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));width:128px;height:128px;border-radius:50%;background:rgba(8,14,20,.55);border:2px solid var(--line);z-index:20;touch-action:none;box-shadow:inset 0 0 22px rgba(34,224,122,.25)}
+.joy .knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#7af7b8,#0fb862);box-shadow:0 0 16px rgba(34,224,122,.6);display:grid;place-items:center;font-weight:800;color:#00210f;font-family:var(--display)}
+.btn{background:var(--yellow);color:#1a1300;border:0;border-radius:12px;padding:8px 16px;font-weight:800;font-family:var(--display);font-size:16px}
+.drawer{position:fixed;top:0;right:0;bottom:0;height:100vh;height:100dvh;width:min(420px,100vw);box-shadow:-20px 0 40px rgba(0,0,0,.5);z-index:40;background:rgba(6,11,16,.97);border-left:1px solid var(--line);display:flex;flex-direction:column;gap:10px;
+  padding:calc(14px + env(safe-area-inset-top,0px)) calc(14px + env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) 14px;transform:translateX(105%);transition:transform .3s}
+.drawer.open{transform:none}
+.drawer .h{display:flex;justify-content:space-between;align-items:center}
+.drawer h2{font-family:var(--display);font-size:20px;margin:0}
+.tabs{display:flex;border:1px solid var(--line2);border-radius:12px;overflow:hidden}
+.tabs button{flex:1;background:#0a1118;border:0;padding:8px;font-weight:700}
+.tabs button[aria-pressed=true]{background:#13261c;color:var(--green);box-shadow:inset 0 -2px 0 var(--green)}
+[hidden]{display:none!important}
+.pane{display:flex;flex-direction:column;gap:10px;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:8px}
+.chat{flex:1;min-height:180px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;background:#0a1118;border-radius:12px;padding:10px;border:1px solid var(--line2);min-height:0}
+.msg{max-width:86%;padding:7px 12px;border-radius:12px}
+.msg.mine{align-self:flex-end;background:var(--green);color:#00210f}
+.msg.bot{align-self:flex-start;background:#18242f}
+.msg.bot b{color:var(--yellow);font-size:13px;display:block}
+.send{display:flex;gap:8px}.send input{flex:1;min-width:0}
+select,input[type=text],textarea{background:#0a1118;border:1px solid var(--line2);border-radius:10px;padding:9px 12px;width:100%}
+textarea{flex:1;resize:none;min-height:120px}
+.note{font-size:13px;color:var(--dim);margin:0}
+.out{position:fixed;inset:0;z-index:30;background:#000}
+.out svg{width:100%;height:100%;display:block}
+.out .btn{position:absolute;left:50%;bottom:calc(28px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);font-size:20px;padding:12px 26px}
+.toast{position:fixed;left:50%;top:calc(110px + env(safe-area-inset-top,0px));transform:translateX(-50%);opacity:0;background:var(--green);color:#00210f;font-weight:700;padding:8px 18px;border-radius:12px;transition:opacity .3s;z-index:50;width:max-content;max-width:calc(100vw - 32px);pointer-events:none}
+.toast.show{opacity:1}
+.fabs{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:20;display:flex;flex-direction:column;gap:10px;align-items:flex-end}
+.fab{display:flex;align-items:center;gap:10px;background:rgba(10,16,22,.9);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:6px 16px 6px 6px;font-weight:600;font-size:15px;box-shadow:0 6px 20px rgba(0,0,0,.45);backdrop-filter:blur(10px)}
+.fab .ico{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#1a2530;font-size:18px}
+.fab.live{background:var(--yellow);color:#1a1300;border-color:var(--yellow)}
+.fab.live .ico{background:#1a1300;color:#fff;position:relative}
+.fab.live .ico::after{content:"";position:absolute;right:2px;top:2px;width:9px;height:9px;border-radius:50%;background:#ff4561;box-shadow:0 0 0 2px var(--yellow);animation:lp 1.2s infinite}
+@keyframes lp{50%{opacity:.3}}
+@media (max-width:520px){.fab span:not(.ico){display:none}.fab{padding:6px}}
+.lbl{font-size:13px;color:var(--dim);font-weight:600;letter-spacing:.02em}
+.seg{display:flex;border:1px solid var(--line2);border-radius:12px;overflow:hidden}
+.seg button{flex:1;background:#0a1118;border:0;padding:9px 4px;font-weight:600;font-size:14px}
+.seg button[aria-pressed=true]{background:#13261c;color:var(--green);box-shadow:inset 0 -2px 0 var(--green)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1px solid var(--line2);background:#0a1118;border-radius:999px;padding:6px 14px;font-weight:600;font-size:14px;display:flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c);opacity:.35}
+.chip[aria-pressed=true]{border-color:var(--c)}.chip[aria-pressed=true]::before{opacity:1}
+.btn.big{padding:12px;font-size:18px}
+.reqs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;overflow-y:auto;max-height:140px}
+.reqs li{background:#0a1118;border:1px solid var(--line2);border-radius:10px;padding:7px 10px;font-size:14px;display:flex;justify-content:space-between;gap:8px}
+.reqs li span{color:var(--green);white-space:nowrap;font-size:13px}
+.agents{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.agent{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;width:74px;background:#0a1118;border:1px solid var(--line2);border-radius:12px;padding:8px 4px;font-size:12px;text-align:center;line-height:1.15}
+.agent .av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:18px;background:#1a2530;position:relative}
+.agent .av::after{content:"";position:absolute;right:0;bottom:0;width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 0 2px #0a1118}
+.agent[aria-pressed=true]{border-color:var(--yellow);background:#1d1a0c}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pick{display:flex;flex-direction:column;align-items:center;gap:6px;background:#0a1118;border:1px dashed var(--line);border-radius:14px;padding:18px 8px;font-weight:600;cursor:pointer;text-align:center}
+.pick .ico{font-size:30px}
+.scanres{background:#13261c;border:1px solid var(--green);border-radius:12px;padding:8px 12px;font-size:14px;word-break:break-all}
+.thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;overflow-y:auto}
+.thumbs figure{margin:0;border-radius:10px;overflow:hidden;background:#000;position:relative}
+.thumbs img,.thumbs video{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+.thumbs figcaption{position:absolute;left:4px;bottom:4px;font-size:11px;background:rgba(0,0,0,.7);border-radius:6px;padding:0 6px;color:var(--green)}
+.cbox{background:#0a1118;border:1px solid var(--line2);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.cbox .ch{display:flex;justify-content:space-between;align-items:center}
+.cbox .st{font-size:13px;color:var(--dim)}.cbox .st.ok{color:var(--green);font-weight:700}
+
+.load{position:fixed;inset:0;display:grid;place-items:center;z-index:60;background:var(--bg);font-family:var(--display);font-size:22px;color:var(--green)}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="SS AI 3D ऑफ़िस"></canvas>
+<div class="load" id="load">SS AI ऑफ़िस खुल रहा है…</div>
+<div class="hud tl"><span class="badge"><b>SS AI</b> • ऑटो मोड चालू <span id="autoEp" style="color:var(--dim);font-weight:600"></span></span></div>
+<div class="hud tr"><button type="button" class="ibtn" id="fsBtn" aria-label="पूरी स्क्रीन">⛶</button></div>
+<div class="hint" id="hint">गोल पहिये से चलें · स्क्रीन खींचकर चारों तरफ़ देखें</div>
+<div class="joy" id="joy" aria-label="चलाने का पहिया"><div class="knob">SS</div></div>
+<nav class="fabs" aria-label="काम">
+  <button type="button" class="fab live" data-open="talk"><span class="ico">🎙️</span><span>लाइव बात</span></button>
+  <button type="button" class="fab" data-open="video"><span class="ico">🎬</span><span>वीडियो बनवाएँ</span></button>
+  <button type="button" class="fab" data-open="conn"><span class="ico">🔗</span><span>खाते जोड़ें</span></button>
+  <button type="button" class="fab" data-open="scan"><span class="ico">📷</span><span>स्कैन / फ़ोटो</span></button>
+</nav>
+<div class="out" id="out" hidden><svg id="bld" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label="SS AI Global Creative Hub की बिल्डिंग"><defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#02060a"/><stop offset="1" stop-color="#07202a"/></linearGradient></defs><rect width="400" height="300" fill="url(#sk)"/><rect x="60" y="70" width="280" height="190" fill="#0a1218" stroke="#22ff88" stroke-width="3"/><rect x="60" y="70" width="280" height="22" fill="#0e2a1c" stroke="#22ff88" stroke-width="2"/><text x="200" y="86" text-anchor="middle" fill="#22ff88" font-size="14" font-weight="700" font-family="sans-serif">SS AI GLOBAL CREATIVE HUB</text><g fill="#103a2a" stroke="#22ff88" stroke-width="1.5"><rect x="80" y="110" width="50" height="40"/><rect x="140" y="110" width="50" height="40"/><rect x="210" y="110" width="50" height="40"/><rect x="270" y="110" width="50" height="40"/><rect x="80" y="165" width="50" height="40"/><rect x="270" y="165" width="50" height="40"/></g><rect x="165" y="170" width="70" height="90" fill="#06311f" stroke="#22ff88" stroke-width="2"/><rect x="0" y="260" width="400" height="40" fill="#050a0d"/></svg><button type="button" class="btn" id="goIn">अंदर जाएँ</button></div>
+<aside class="drawer" id="drawer" aria-label="एजेंट पैनल">
+  <div class="h"><h2 id="dTitle">एजेंट पैनल</h2><button type="button" class="ibtn" id="drawerX" aria-label="बंद करें">✕</button></div>
+  <div class="tabs" id="tabs"><button type="button" aria-pressed="true" data-t="talk">लाइव बात</button><button type="button" aria-pressed="false" data-t="video">वीडियो</button><button type="button" aria-pressed="false" data-t="scan">स्कैन</button><button type="button" aria-pressed="false" data-t="conn">खाते</button></div>
+  <div class="pane" id="paneTalk">
+    <div class="agents" id="agents"></div>
+    <div class="chat" id="chat" aria-live="polite"></div>
+    <div class="send"><input type="text" id="msgIn" placeholder="एजेंट को संदेश लिखें…"><button type="button" class="btn" id="msgSend">भेजें</button></div>
+  </div>
+  <div class="pane" id="paneVideo" hidden>
+    <span class="lbl">वीडियो का प्रकार</span>
+    <div class="seg" id="vType"><button type="button" aria-pressed="true">कार्टून सीरियल</button><button type="button" aria-pressed="false">लंबी (10 मिनट)</button><button type="button" aria-pressed="false">शॉर्ट</button></div>
+    <span class="lbl">कहाँ डालें</span>
+    <div class="chips" id="vPlat"><button type="button" class="chip" aria-pressed="true" style="--c:#ff3b3b">YouTube</button><button type="button" class="chip" aria-pressed="true" style="--c:#e4568f">Instagram</button><button type="button" class="chip" aria-pressed="true" style="--c:#3f86ff">Facebook</button></div>
+    <label for="vIdea" class="lbl">कैसी वीडियो बनवानी है?</label>
+    <textarea id="vIdea" placeholder="जैसे: गोलू और टॉमी जंगल में खज़ाना ढूँढते हैं, मज़ेदार और रंगीन…"></textarea>
+    <button type="button" class="btn big" id="vMake">वीडियो बनवाएँ</button>
+    <ul class="reqs" id="reqs"></ul>
+  </div>
+  <div class="pane" id="paneConn" hidden>
+    <p class="note">अपने खाते सीधे यहीं जोड़ें। हर खाता जुड़ने पर हरा निशान आएगा।</p>
+    <div class="cbox"><div class="ch"><b style="color:#ff3b3b">YouTube</b><span class="st" id="stYt">जुड़ा नहीं</span></div>
+      <input type="text" id="gId" placeholder="Google Client ID (एक बार डालें)" autocomplete="off">
+      <button type="button" class="btn" id="ytConn">YouTube जोड़ें</button></div>
+    <div class="cbox"><div class="ch"><b style="color:#3f86ff">Facebook पेज</b><span class="st" id="stFb">जुड़ा नहीं</span></div>
+      <input type="text" id="fbPage" placeholder="पेज ID" autocomplete="off"><input type="text" id="fbTok" placeholder="पेज Access Token" autocomplete="off">
+      <button type="button" class="btn" id="fbConn">Facebook जोड़ें</button></div>
+    <div class="cbox"><div class="ch"><b style="color:#e4568f">Instagram</b><span class="st" id="stIg">जुड़ा नहीं</span></div>
+      <input type="text" id="igId" placeholder="Instagram Business खाता ID" autocomplete="off"><input type="text" id="igTok" placeholder="Access Token" autocomplete="off">
+      <button type="button" class="btn" id="igConn">Instagram जोड़ें</button></div>
+    <div class="cbox"><div class="ch"><b>सीधे डालें</b><span class="st">अपनी वीडियो</span></div>
+      <input type="text" id="upTitle" placeholder="वीडियो का नाम"><label class="pick" for="upFile" style="padding:10px"><span id="upName">वीडियो चुनें</span><input type="file" id="upFile" accept="video/*" hidden></label>
+      <div class="row2"><button type="button" class="btn" id="upYt">YouTube पर</button><button type="button" class="btn" id="upFb">Facebook पर</button></div>
+      <div class="scanres" id="upRes" hidden></div></div>
+  </div>
+  <div class="pane" id="paneScan" hidden>
+    <p class="note">बार कोड / QR कैमरे से स्कैन करें, या फ़ाइल से फ़ोटो डालें — एजेंट उसे वीडियो में इस्तेमाल करेंगे।</p>
+    <div class="row2">
+      <label class="pick" for="camIn"><span class="ico">📷</span>कैमरे से स्कैन<input type="file" id="camIn" accept="image/*" capture="environment" hidden></label>
+      <label class="pick" for="fileIn"><span class="ico">🖼️</span>फ़ाइल से फ़ोटो<input type="file" id="fileIn" accept="image/*,video/*" multiple hidden></label>
+    </div>
+    <div class="scanres" id="scanRes" hidden></div>
+    <div class="thumbs" id="thumbs"></div>
+  </div>
+</aside>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+if(!window.THREE){$("load").textContent="3D नहीं खुल पाया — पेज दोबारा खोलें";throw new Error("no three")}
+const FONT="'Hind','Noto Sans Devanagari','Mangal',sans-serif";
+
+// ---------- data ----------
+const APPS=[["▶","यूट्यूब","#ff3b3b"],["🧒","कार्टून स्टूडियो","#f97316"],["🎬","वीडियो स्टूडियो","#7c3aed"],["📷","इंस्टाग्राम","#e4568f"],["f","फेसबुक","#3f86ff"],["🎮","गेम बिल्डर","#0ea5e9"],["🖼️","इमेज स्टूडियो","#16a34a"],["🎙️","वॉइस स्टूडियो","#c026d3"],["💻","कोडिंग","#4f46e5"],["🔍","रिसर्च","#1d4ed8"],["📱","ऐप बिल्डर","#2563eb"],["⚙️","ऑटोमेशन","#ca8a04"]];
+const SKIN=["#e8b98c","#d29b6c","#f1c9a5","#b97f55","#e0ad82"],HAIR=["#1d130c","#2b1a10","#3a2414","#120c08"];
+// worker: name, icon, app index, screen kind, what they do, female?
+const W=[
+ ["रिसर्च टीम","🔍",9,"chart","आज के ट्रेंड देख रही है — बच्चों को बारिश वाली कहानियाँ पसंद आ रही हैं",1],
+ ["कहानी लेखक","✍️",1,"script","अगले भाग की कहानी लिख रहा है",0],
+ ["कैरेक्टर डिज़ाइनर","🧸",1,"cartoon","गोलू का कैरेक्टर बना रहा है — शक्ल हर भाग में वही",0],
+ ["एनिमेटर","🎨",1,"cartoon","गोलू को चलना और हाथ हिलाना सिखा रहा है",0],
+ ["आवाज़ टीम","🎙️",7,"wave","गोलू, रोबो और मिनी बिल्ली की आवाज़ रिकॉर्ड कर रही है",1],
+ ["वीडियो एडिटर","✂️",2,"timeline","10 मिनट की वीडियो जोड़ रहा है, म्यूज़िक लगा रहा है",0],
+ ["थंबनेल डिज़ाइनर","🖼️",6,"thumb","चमकदार थंबनेल बना रही है",1],
+ ["शॉर्ट्स एडिटर","📱",2,"timeline","लंबी वीडियो से 3 शॉर्ट्स काट रही है",1],
+ ["यूट्यूब मैनेजर","▶",0,"yt","यूट्यूब पर भाग अपलोड कर रहा है, टाइटल और टैग डाल रहा है",0],
+ ["सोशल मीडिया टीम","📷",3,"social","इंस्टाग्राम रील और फेसबुक पेज पर डाल रही है",1],
+ ["गेम डेवलपर","🎮",5,"game","SS सुपरहीरो गेम का 3D लेवल बना रहा है",0],
+ ["कोडिंग इंजीनियर","💻",8,"code","गेम और ऐप का कोड लिख रहा है",0]
+];
+const PIPE=[[0,"ट्रेंड खोजना"],[1,"कहानी लिखना"],[2,"कैरेक्टर बनाना"],[3,"एनिमेशन"],[4,"आवाज़ और म्यूज़िक"],[5,"एडिटिंग"],[6,"थंबनेल"],[7,"शॉर्ट्स काटना"],[8,"यूट्यूब पर डालना"],[9,"इंस्टा और फेसबुक पर डालना"]];
+const STORY=[["सुबह गोलू की नींद खुलती है।","टॉमी उसका जूता लेकर भाग जाता है!","रोबो दोस्त जूता ढूँढने निकलता है।","तीनों मिलकर पार्क में पहुँचते हैं।"],["गोलू को स्कूल में पतंग मिलती है।","पतंग पेड़ पर अटक जाती है।","मिनी बिल्ली पेड़ पर चढ़ती है।","सब हँसते हुए घर लौटते हैं।"]];
+
+// ---------- renderer / scene ----------
+const canvas=$("c");
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.outputEncoding=THREE.sRGBEncoding;
+const scene=new THREE.Scene();scene.background=new THREE.Color("#0a0f14");scene.fog=new THREE.Fog("#0a0f14",22,46);
+const camera=new THREE.PerspectiveCamera(58,1,.1,100);
+scene.add(new THREE.HemisphereLight("#dfefff","#2a2f36",.85));
+const sun=new THREE.DirectionalLight("#ffffff",.7);sun.position.set(6,14,8);scene.add(sun);
+[[-8,-4],[8,-4],[-8,4],[8,4],[0,0]].forEach(([x,z])=>{const l=new THREE.PointLight("#bfffe0",.35,14);l.position.set(x,4.6,z);scene.add(l)});
+const tvLight=new THREE.PointLight("#22e07a",.9,12);tvLight.position.set(0,3,-8.5);scene.add(tvLight);
+
+const mats={};
+const M=(c,o={})=>{const k=c+JSON.stringify(o);return mats[k]||(mats[k]=new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.65,metalness:.05},o)))};
+const NEON=new THREE.MeshBasicMaterial({color:"#22e07a"});
+function box(w,h,d,mat,x,y,z,parent=scene){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);parent.add(m);return m}
+function cyl(rt,rb,h,mat,seg=12){return new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),mat)}
+function sph(r,mat,s=14){return new THREE.Mesh(new THREE.SphereGeometry(r,s,Math.max(8,s-4)),mat)}
+
+// canvas text helpers
+function canvasTex(w,h,draw){const c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d");draw(x,w,h);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.an
